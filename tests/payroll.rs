@@ -613,9 +613,8 @@ fn discard_unused_employment() {
     );
 }
 
-#[test]
-fn import_employment_preserves_payroll_id_and_opening_figures() {
-    let body = json!({
+fn employment_import() -> Value {
+    json!({
         "employee_id": U, "paye_scheme_id": P, "pay_schedule_id": P, "start_date": "2020-05-01",
         "ni_category":"A", "student_loan":"not_applicable","postgraduate_loan":"not_applicable",
         "normal_weekly_hours_band":"thirty_or_more","monthly_gross_pay_pence":300000,
@@ -626,7 +625,12 @@ fn import_employment_preserves_payroll_id_and_opening_figures() {
             "ni":{"gross_earnings_pence":900000,"employee_ni_pence":46848,"employer_ni_pence":116235,
                   "at_lel_pence":167700,"above_lel_to_pt_pence":146700,"above_pt_to_uel_pence":585600}
         }
-    });
+    })
+}
+
+#[test]
+fn import_employment_preserves_payroll_id_and_opening_figures() {
+    let body = employment_import();
     let file = tempfile::NamedTempFile::new().unwrap();
     serde_json::to_writer(file.as_file(), &body).unwrap();
     let mut saved = employment();
@@ -647,6 +651,50 @@ fn import_employment_preserves_payroll_id_and_opening_figures() {
         Some(body),
         Some(saved),
     );
+}
+
+#[test]
+fn generated_payroll_id_reuses_the_key_after_an_uncertain_response() {
+    let mut body = employment_import();
+    let import = body["payroll_import"].as_object_mut().unwrap();
+    import.remove("payroll_id");
+    import.insert("generate_payroll_id".into(), json!(true));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("employment.json");
+    std::fs::write(&path, body.to_string()).unwrap();
+    let args = ["employments", "import", B, "--file", path.to_str().unwrap()];
+    let (first, sent) = request(&args, 502, "text/plain", b"upstream unavailable");
+    assert!(!first.status.success());
+    let key_file = dir.path().join("employment.json.opsctl-key");
+    let key = std::fs::read_to_string(&key_file).unwrap();
+    let key = uuid::Uuid::parse_str(key.trim()).unwrap();
+    body["payroll_import"]["idempotency_key"] = json!(key.to_string());
+    let first_body: Value = serde_json::from_str(sent.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(first_body, body);
+    let mut saved = employment();
+    saved["payroll_id"] = json!(I.replace('-', ""));
+    saved["last_external_payment_date"] = json!("2026-10-30");
+    saved["starter_information"] = Value::Null;
+    saved["reporting_starter_declaration"] = Value::Null;
+    check(
+        &args,
+        "POST",
+        &format!("businesses/{B}/employments"),
+        Some(body.clone()),
+        Some(saved.clone()),
+    );
+
+    // An explicit key from another client survives a retry without any local key file.
+    let copy = dir.path().join("explicit.json");
+    std::fs::write(&copy, body.to_string()).unwrap();
+    check(
+        &["employments", "import", B, "--file", copy.to_str().unwrap()],
+        "POST",
+        &format!("businesses/{B}/employments"),
+        Some(body),
+        Some(saved),
+    );
+    assert!(!copy.with_added_extension("opsctl-key").exists());
 }
 
 #[test]

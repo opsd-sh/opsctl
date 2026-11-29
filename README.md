@@ -164,9 +164,20 @@ employment with zero opening YTD. To continue a job already paid in another
 system, use `opsctl employments import BUSINESS_ID --file employment.json`.
 Supply the same employee, scheme, schedule, original start date, hours, pay,
 NI and loan fields as a new job. Include a `payroll_import` object containing
-the old payroll ID, last payment date, current tax treatment and year-to-date
-figures. The first new payment must fall in a later UK tax month. See the
+the last payment date, current tax treatment and year-to-date figures. The
+first new payment must fall in a later UK tax month. See the
 [import example](https://github.com/opsd-sh/opserver/blob/main/README.md#switching-payroll-software).
+
+Inside `payroll_import`, supply `"payroll_id": "00042"` if that was the ID
+previously reported. Preserve leading zeros. If the previous payroll used no
+ID or you cannot find it, use `"generate_payroll_id": true` instead.
+
+For a generated payroll ID, `opsctl` saves a UUID beside the input file
+(for example, `employment.json.opsctl-key`) before sending. If the response is
+lost, keep both files together and rerun the same command with the same inputs.
+Use a separate file for each intended import. Automation can supply its own UUID
+in `payroll_import.idempotency_key` for either ID choice and reuse it on retry.
+An explicit key needs no companion file.
 
 Read an existing import with `opsctl employments get-import BUSINESS_ID EMPLOYMENT_ID`.
 Before the first finalised payment, correct a mistyped ID with

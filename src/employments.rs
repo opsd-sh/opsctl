@@ -1,4 +1,5 @@
 //! Employment onboarding, defaults and HMRC notices.
+mod import;
 use crate::print_json;
 use clap::{Args, Subcommand, ValueEnum};
 use opsd::{OpsdClient, types::*};
@@ -17,14 +18,14 @@ pub(crate) enum EmploymentsCommand {
         business_id: BusinessId,
         employment_id: EmploymentId,
     },
-    /// Continue an existing job using its payroll ID and opening balances.
+    /// Continue a job using opening balances and a previous or Opsd-generated payroll ID.
     Import {
         business_id: BusinessId,
-        /// JSON employment request including payroll_import and the current payroll settings.
+        /// Import JSON. For a generated payroll ID, keep this file and its .opsctl-key file together for retries.
         #[arg(long)]
         file: std::path::PathBuf,
     },
-    /// Read the external payroll ID, last payday and opening balances.
+    /// Read the payroll ID used in Opsd, last external payday and opening balances.
     GetImport {
         business_id: BusinessId,
         employment_id: EmploymentId,
@@ -299,8 +300,7 @@ pub(crate) async fn execute(
             )?;
         }
         EmploymentsCommand::Import { business_id, file } => {
-            let request: ImportEmploymentRequest =
-                serde_json::from_reader(std::fs::File::open(file)?)?;
+            let request = import::read_request(&file)?;
             print_json(&client.import_employment(business_id, &request).await?)?;
         }
         EmploymentsCommand::Create {
