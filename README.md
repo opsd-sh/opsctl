@@ -270,21 +270,15 @@ Year rollover includes sending an end-of-year FPS for the
 closing year and an EPS declaring the Employment Allowance decision for the new
 year. It also closes the old year and prepares new-year employment settings.
 
-Year rollover requires an explicit notices file containing a JSON array:
-
-```json
-[
-  {"employment_id": "EMPLOYMENT_ID", "tax_code": "1257L", "tax_basis": "cumulative"}
-]
-```
-
-Supply `[]` only after checking there are no new-year notices. Then use:
-
 ```sh
 opsctl paye-schemes rollover BUSINESS_ID SCHEME_ID --tax-year-start NEXT_TAX_YEAR \
-  --employment-allowance not_claiming --tax-code-notices notices.json \
+  --employment-allowance not_claiming \
   --expected-generation GENERATION --sender-id SENDER_ID --password-file hmrc-password.txt
 ```
+
+Rollover carries forward the settings for continuing employments. Once the new
+year is open, apply any new-year HMRC notice to the individual employment
+before processing its first affected pay run.
 
 The destination must be the next year supported by the server. Entering 2027–28
 is currently rejected before closing 2026–27. Resolve outstanding drafts first;

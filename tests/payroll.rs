@@ -387,10 +387,8 @@ fn payroll_run_commands_preserve_saved_results_and_updates() {
     );
 }
 #[test]
-fn rollover_sends_explicit_notices_and_preserves_api_errors() {
+fn rollover_uses_carry_forward_and_preserves_api_errors() {
     let password = password_file();
-    let file = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(file.path(), "[]").unwrap();
     let args = [
         "paye-schemes",
         "rollover",
@@ -400,8 +398,6 @@ fn rollover_sends_explicit_notices_and_preserves_api_errors() {
         "2026",
         "--employment-allowance",
         "not_claiming",
-        "--tax-code-notices",
-        file.path().to_str().unwrap(),
         "--expected-generation",
         "0",
         "--sender-id",
@@ -414,10 +410,10 @@ fn rollover_sends_explicit_notices_and_preserves_api_errors() {
         "POST",
         &format!("businesses/{B}/paye-schemes/{P}/rollover"),
         Some(
-            json!({"expected_generation":0,"sender_id":"sender","password":"secret","tax_year_start":2026,"employment_allowance":"not_claiming","tax_code_notices":[]}),
+            json!({"expected_generation":0,"sender_id":"sender","password":"secret","tax_year_start":2026,"employment_allowance":"not_claiming"}),
         ),
         Some(
-            json!({"id":I,"paye_scheme_id":P,"version":1,"created_at":DATE,"from_tax_year_start":2025,"tax_year_start":2026,"employment_allowance":"not_claiming","status":"in_progress","progress":{"phase":"final_fps","final_fps":{"attempt_id":I,"attempt_count":1,"status":"pending","message":null}},"preparation_failure":null,"available_actions":[],"tax_code_notices":[]}),
+            json!({"id":I,"paye_scheme_id":P,"version":1,"created_at":DATE,"from_tax_year_start":2025,"tax_year_start":2026,"employment_allowance":"not_claiming","status":"in_progress","progress":{"phase":"final_fps","final_fps":{"attempt_id":I,"attempt_count":1,"status":"pending","message":null}},"preparation_failure":null,"available_actions":[]}),
         ),
     );
     let (output,_)=request(&args,409,"application/problem+json",br#"{"type":"https://api.opsd.sh/problems/conflict","title":"Conflict","status":409,"detail":"discard outstanding drafts first","category":"request"}"#);

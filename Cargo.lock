@@ -753,9 +753,7 @@ dependencies = [
 
 [[package]]
 name = "opsd"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "317ba7ba948e0f951717b9fb57f84796c3b5b1cbc917c89f080221125066ad00"
+version = "0.8.0"
 dependencies = [
  "reqwest",
  "serde",
