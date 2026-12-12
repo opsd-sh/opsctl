@@ -12,8 +12,7 @@ fn rollover() -> Value {
         "status":"in_progress","progress":{"phase":"new_year_eps",
             "final_fps":{"status":"accepted","attempt_id":U,"attempt_count":2},
             "eps":{"status":"credentials_required_to_send","message":"Supply credentials"}},
-        "preparation_failure":null,"available_actions":[{"action":"send_eps"}],
-        "tax_code_notices":[{"employment_id":I,"tax_code":"1257L","tax_basis":"cumulative"}]})
+        "preparation_failure":null,"available_actions":[{"action":"send_eps"}]})
 }
 
 #[test]

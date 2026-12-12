@@ -6,7 +6,6 @@ use opsd::{
     types::{
         AccountsOfficeReference, BusinessId, CreatePayeSchemeRequest, EmployerReference,
         EmploymentAllowance, PayeSchemeId, PayeSchemeName, RolloverPayeSchemeRequest,
-        RolloverTaxCodeNotice,
     },
 };
 
@@ -58,9 +57,6 @@ pub(crate) enum PayeSchemesCommand {
         tax_year_start: i32,
         #[arg(long)]
         employment_allowance: EmploymentAllowance,
-        /// JSON file containing the latest new-year notices, or [] after checking none apply.
-        #[arg(long)]
-        tax_code_notices: PathBuf,
         #[arg(long)]
         expected_generation: u64,
         #[command(flatten)]
@@ -238,12 +234,9 @@ pub(crate) async fn execute(
             paye_scheme_id,
             tax_year_start,
             employment_allowance,
-            tax_code_notices,
             expected_generation,
             credentials,
         } => {
-            let notices: Vec<RolloverTaxCodeNotice> =
-                serde_json::from_reader(std::fs::File::open(tax_code_notices)?)?;
             print_json(
                 &client
                     .rollover_paye_scheme(
@@ -255,7 +248,6 @@ pub(crate) async fn execute(
                             password: read_password(&credentials.password_file)?,
                             tax_year_start,
                             employment_allowance,
-                            tax_code_notices: notices,
                         },
                     )
                     .await?,

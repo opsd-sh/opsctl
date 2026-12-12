@@ -733,7 +733,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "opsctl"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -753,9 +753,9 @@ dependencies = [
 
 [[package]]
 name = "opsd"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "317ba7ba948e0f951717b9fb57f84796c3b5b1cbc917c89f080221125066ad00"
+checksum = "e5c199d9deef7584f1e73a315d64587e2d5fea8700ff0c5a098322124efab202"
 dependencies = [
  "reqwest",
  "serde",
