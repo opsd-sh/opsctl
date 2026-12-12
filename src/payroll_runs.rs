@@ -61,17 +61,33 @@ pub(crate) enum PayrollRunsCommand {
         /// Public ID of the employment to exclude.
         employment_id: EmploymentId,
     },
+    /// Set or clear the late-reporting reason on a draft or reopened pay run.
+    SetLateReportingReason {
+        business_id: BusinessId,
+        payroll_run_id: PayrollRunId,
+        #[arg(long)]
+        expected_version: u64,
+        #[arg(long, required_unless_present = "clear", conflicts_with = "clear")]
+        reason: Option<LateReportingReason>,
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Calculate a draft or reopened run and review its figures, saved reason and IRmark.
+    FilingReview {
+        business_id: BusinessId,
+        payroll_run_id: PayrollRunId,
+    },
     /// Finalize a payroll run.
     Finalize {
         business_id: BusinessId,
         payroll_run_id: PayrollRunId,
         #[arg(long)]
         expected_version: u64,
+        /// IRmark from the filing review you approved.
+        #[arg(long)]
+        expected_irmark: String,
         #[command(flatten)]
         credentials: HmrcCredentials,
-        /// HMRC late-reporting reason, A through H, when applicable.
-        #[arg(long)]
-        late_reporting_reason: Option<LateReportingReason>,
     },
     /// Read immutable revisions, submission attempts and actions.
     History {
@@ -109,11 +125,6 @@ pub(crate) enum PayrollRunsCommand {
         expected_version: u64,
         #[command(subcommand)]
         action: ResumeArgs,
-    },
-    /// Calculate a draft without saving results.
-    Preview {
-        business_id: BusinessId,
-        payroll_run_id: PayrollRunId,
     },
     /// Override one draft payment. Does not change the employment's monthly default.
     UpdatePayment {
@@ -210,22 +221,47 @@ pub(crate) async fn execute(
                 .exclude_payroll_run_employment(business_id, payroll_run_id, employment_id)
                 .await?;
         }
+        PayrollRunsCommand::SetLateReportingReason {
+            business_id,
+            payroll_run_id,
+            expected_version,
+            reason,
+            ..
+        } => {
+            let version = client
+                .set_payroll_run_late_reporting_reason(
+                    business_id,
+                    payroll_run_id,
+                    expected_version,
+                    reason,
+                )
+                .await?;
+            print_json(&serde_json::json!({"version":version}))?;
+        }
+        PayrollRunsCommand::FilingReview {
+            business_id,
+            payroll_run_id,
+        } => print_json(
+            &client
+                .review_payroll_filing(business_id, payroll_run_id)
+                .await?,
+        )?,
         PayrollRunsCommand::Finalize {
             business_id,
             payroll_run_id,
             expected_version,
+            expected_irmark,
             credentials,
-            late_reporting_reason,
         } => print_json(
             &client
                 .finalize_payroll_run(
                     business_id,
                     payroll_run_id,
                     &FinalizePayrollRunRequest {
+                        expected_irmark,
                         expected_version,
                         sender_id: credentials.sender_id,
                         password: read_password(&credentials.password_file)?,
-                        late_reporting_reason,
                     },
                 )
                 .await?,
@@ -303,14 +339,6 @@ pub(crate) async fn execute(
                     .await?,
             )?;
         }
-        PayrollRunsCommand::Preview {
-            business_id,
-            payroll_run_id,
-        } => print_json(
-            &client
-                .preview_payroll_run(business_id, payroll_run_id)
-                .await?,
-        )?,
         PayrollRunsCommand::UpdatePayment {
             business_id,
             payroll_run_id,
@@ -420,7 +448,7 @@ pub(crate) async fn execute(
                 PayrollRunStatus::Finalized { .. } | PayrollRunStatus::Accepted
             ) {
                 return Err(
-                    "payment lists require a finalised run; use preview for a draft".into(),
+                    "payment lists require a finalised run; use filing-review for a draft".into(),
                 );
             }
             let calculation = result

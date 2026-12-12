@@ -416,6 +416,8 @@ mod tests {
                 "finalize",
                 BUSINESS_ID,
                 PAYROLL_RUN_ID,
+                "--expected-irmark",
+                "review-mark",
                 "--expected-version",
                 "0",
                 "--sender-id",

@@ -241,8 +241,8 @@ opsctl payroll-runs create BUSINESS_ID --paye-scheme-id SCHEME_ID \
 opsctl payroll-runs update-payment BUSINESS_ID RUN_ID EMPLOYMENT_ID --gross-pay-pence 150000
 # For an AL director receiving their last expected payment:
 opsctl payroll-runs update-payment BUSINESS_ID RUN_ID EMPLOYMENT_ID --final-director-payment true
-opsctl payroll-runs preview BUSINESS_ID RUN_ID
-opsctl payroll-runs finalize BUSINESS_ID RUN_ID --expected-version VERSION \
+opsctl payroll-runs filing-review BUSINESS_ID RUN_ID
+opsctl payroll-runs finalize BUSINESS_ID RUN_ID --expected-version VERSION --expected-irmark IRMARK \
   --sender-id SENDER_ID --password-file hmrc-password.txt
 opsctl payroll-runs get BUSINESS_ID RUN_ID
 opsctl payroll-runs payments BUSINESS_ID RUN_ID
@@ -250,14 +250,23 @@ opsctl payroll-runs payments BUSINESS_ID RUN_ID
 opsctl payroll-runs discard BUSINESS_ID DRAFT_RUN_ID
 ```
 
+If a late-reporting reason applies, save it on the draft before review with
+`opsctl payroll-runs set-late-reporting-reason BUSINESS_ID RUN_ID --expected-version VERSION --reason G`.
+Use the operator's chosen code (A–H) or use `--clear` to remove it.
+
+`filing-review` calculates the draft without a payroll subscription or Government
+Gateway credentials. Check the saved reason, employee details and figures.
+Use the version and IRmark from that review when you finalise. If the draft
+changes, review it again before filing.
+
 All monetary flags use whole pence. Monthly salaries are not automatically
 prorated. Send pay, hours or the director payment decision separately or together.
 For AL, pass `--final-director-payment false` for a regular payday or `true`
 for the last expected payment in the tax year or directorship. Month 12 and
 later payments after an annual reassessment in that year use annual NI automatically.
-Preview and saved calculations show the annual assessment flag, any warnings,
-the employee NI deducted from pay and any shortfall funded by the employer. `preview` is
-read-only and uses current tax settings; `get` shows saved inputs and, after
+Filing reviews and saved calculations show the annual assessment flag, any warnings,
+the employee NI deducted from pay and any shortfall funded by the employer. `filing-review`
+is read-only and uses current tax settings. `get` shows saved inputs and, after
 finalisation, immutable calculation results. `payments` requires a finalised run
 and prints JSON containing employee IDs, current names, saved net amounts and
 the net total, together with `revision_id` and the run’s `status`. Unaccepted
@@ -366,8 +375,7 @@ opsctl payroll-runs reopen BUSINESS_ID RUN_ID --expected-version VERSION
 opsctl payroll-runs cancel BUSINESS_ID RUN_ID --expected-version VERSION
 ```
 
-`--late-reporting-reason A` through `H` is available on finalisation when
-applicable. A conflict may report how many seconds to wait before retrying.
+A conflict may report how many seconds to wait before retrying.
 After a conflict or uncertain transport result, read progress before deciding
 what to do; do not blindly repeat an action with a newer version.
 

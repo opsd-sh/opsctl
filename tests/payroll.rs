@@ -130,7 +130,7 @@ fn director_methods_and_final_payment_decisions_reach_the_api() {
 }
 
 #[test]
-fn director_preview_and_saved_run_show_ni_funding_and_warnings() {
+fn director_filing_review_and_saved_run_show_ni_funding_and_warnings() {
     let mut saved = finalised();
     saved["payments"][0]["final_director_payment"] = json!(true);
     saved["payments"][0]["gross_pay_pence"] = json!(12500);
@@ -157,11 +157,11 @@ fn director_preview_and_saved_run_show_ni_funding_and_warnings() {
         "employee_ni_pence":34290,"employer_ni_pence":-66870,"net_pay_pence":0});
     let path = format!("businesses/{B}/payroll-runs/{P}");
     check(
-        &["payroll-runs", "preview", B, P],
+        &["payroll-runs", "filing-review", B, P],
         "GET",
-        &format!("{path}/preview"),
+        &format!("{path}/filing-review"),
         None,
-        Some(calculation.clone()),
+        Some(json!({"version":0,"irmark":"review-mark","people":[],"calculation":calculation})),
     );
     check(
         &["payroll-runs", "get", B, P],
@@ -330,11 +330,29 @@ fn payroll_run_commands_preserve_saved_results_and_updates() {
         Some(run()),
     );
     check(
-        &["payroll-runs", "preview", B, P],
+        &[
+            "payroll-runs",
+            "set-late-reporting-reason",
+            B,
+            P,
+            "--expected-version",
+            "0",
+            "--reason",
+            "G",
+        ],
+        "PUT",
+        &format!("businesses/{B}/payroll-runs/{P}/late-reporting-reason"),
+        Some(json!({"expected_version":0,"late_reporting_reason":"G"})),
+        Some(json!({"version":1})),
+    );
+    check(
+        &["payroll-runs", "filing-review", B, P],
         "GET",
-        &format!("businesses/{B}/payroll-runs/{P}/preview"),
+        &format!("businesses/{B}/payroll-runs/{P}/filing-review"),
         None,
-        Some(calculation()),
+        Some(
+            json!({"version":1,"irmark":"review-mark","late_reporting_reason":"G","people":[],"calculation":calculation()}),
+        ),
     );
     check(
         &["payroll-runs", "get", B, P],
@@ -349,8 +367,10 @@ fn payroll_run_commands_preserve_saved_results_and_updates() {
             "finalize",
             B,
             P,
+            "--expected-irmark",
+            "review-mark",
             "--expected-version",
-            "0",
+            "1",
             "--sender-id",
             "sender",
             "--password-file",
@@ -359,7 +379,7 @@ fn payroll_run_commands_preserve_saved_results_and_updates() {
         "POST",
         &format!("businesses/{B}/payroll-runs/{P}/finalize"),
         Some(
-            json!({"expected_version":0,"sender_id":"sender","password":"secret","late_reporting_reason":null}),
+            json!({"expected_version":1,"sender_id":"sender","password":"secret","expected_irmark":"review-mark"}),
         ),
         Some(finalised()),
     );
