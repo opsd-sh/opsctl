@@ -183,7 +183,10 @@ fn finalised() -> Value {
     v
 }
 #[test]
-fn payroll_setup_commands_send_complete_typed_requests() {
+fn sole_trader_setup_preserves_the_self_assessment_utr() {
+    let mut created = scheme();
+    created["employer_type"] = json!("sole_trader");
+    created["utr"] = json!("0123456789");
     check(
         &[
             "paye-schemes",
@@ -191,6 +194,10 @@ fn payroll_setup_commands_send_complete_typed_requests() {
             B,
             "--name",
             "PAYE",
+            "--employer-type",
+            "sole_trader",
+            "--utr",
+            "0123456789",
             "--employer-reference",
             "123/AB456",
             "--accounts-office-reference",
@@ -202,8 +209,39 @@ fn payroll_setup_commands_send_complete_typed_requests() {
         ],
         "POST",
         &format!("businesses/{B}/paye-schemes"),
+        Some(json!({
+            "name": "PAYE", "employer_type": "sole_trader", "utr": "0123456789",
+            "employer_reference": "123/AB456", "accounts_office_reference": "123PA00045678",
+            "tax_year_start": 2026, "employment_allowance": "not_claiming"
+        })),
+        Some(created),
+    );
+}
+
+#[test]
+fn payroll_setup_commands_send_complete_typed_requests() {
+    check(
+        &[
+            "paye-schemes",
+            "create",
+            B,
+            "--name",
+            "PAYE",
+            "--employer-reference",
+            "123/AB456",
+            "--employer-type",
+            "company",
+            "--accounts-office-reference",
+            "123PA00045678",
+            "--tax-year-start",
+            "2026",
+            "--employment-allowance",
+            "not_claiming",
+        ],
+        "POST",
+        &format!("businesses/{B}/paye-schemes"),
         Some(
-            json!({"name":"PAYE","company_utr":null,"employer_reference":"123/AB456","accounts_office_reference":"123PA00045678","tax_year_start":2026,"employment_allowance":"not_claiming"}),
+            json!({"name":"PAYE","employer_type":"company","utr":null,"employer_reference":"123/AB456","accounts_office_reference":"123PA00045678","tax_year_start":2026,"employment_allowance":"not_claiming"}),
         ),
         Some(scheme()),
     );
@@ -1057,4 +1095,109 @@ fn ctrl_c_removes_a_partially_downloaded_payslip_zip() {
     assert_eq!(output.status.code(), Some(130));
     assert!(String::from_utf8_lossy(&output.stderr).contains("Payslip ZIP download cancelled."));
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn scheme_update_and_delete_use_the_reviewed_generation() {
+    let path = format!("businesses/{B}/paye-schemes/{P}");
+    check(
+        &[
+            "paye-schemes",
+            "update",
+            B,
+            P,
+            "--expected-generation",
+            "5",
+            "--name",
+            "Monthly",
+            "--clear-utr",
+        ],
+        "PATCH",
+        &path,
+        Some(json!({"expected_generation":5,"name":"Monthly","utr":null})),
+        Some(scheme()),
+    );
+    check(
+        &[
+            "paye-schemes",
+            "update",
+            B,
+            P,
+            "--expected-generation",
+            "6",
+            "--employer-type",
+            "sole_trader",
+            "--utr",
+            "0123456789",
+            "--employer-reference",
+            "635/A635",
+            "--accounts-office-reference",
+            "635PC00000000",
+            "--employment-allowance",
+            "claiming",
+        ],
+        "PATCH",
+        &path,
+        Some(
+            json!({"expected_generation":6,"employer_type":"sole_trader","utr":"0123456789",
+        "employer_reference":"635/A635","accounts_office_reference":"635PC00000000","employment_allowance":"claiming"}),
+        ),
+        Some(scheme()),
+    );
+    check(
+        &["paye-schemes", "delete", B, P, "--expected-generation", "7"],
+        "DELETE",
+        &format!("{path}?expected_generation=7"),
+        None,
+        None,
+    );
+}
+
+#[test]
+fn employee_identifier_checks_share_one_patch_and_preserve_missing_vs_omitted() {
+    let employee = json!({"id":U,"forenames":["Jamie"],"surname":"Morgan","created_at":DATE,"title":null,"passport_number":null,"national_insurance_number":null,"date_of_birth":"1985-05-05","sex":"M","address":{"type":"uk","lines":["1 Example Road"],"postcode":"SW1A 1AA"}});
+    let path = format!("businesses/{B}/employees/{U}");
+    check(
+        &[
+            "employees",
+            "update",
+            B,
+            U,
+            "--passport-number",
+            "001234",
+            "--expected-passport-number",
+            "005678",
+            "--national-insurance-number",
+            "AB123456C",
+            "--expect-no-national-insurance-number",
+        ],
+        "PATCH",
+        &path,
+        Some(
+            json!({"passport_number":"001234","expected_passport_number":"005678",
+        "national_insurance_number":"AB123456C","expected_national_insurance_number":null}),
+        ),
+        Some(employee.clone()),
+    );
+    check(
+        &[
+            "employees",
+            "update",
+            B,
+            U,
+            "--clear-national-insurance-number",
+            "--expected-national-insurance-number",
+            "AB123456C",
+            "--passport-number",
+            "007",
+            "--expect-no-passport-number",
+        ],
+        "PATCH",
+        &path,
+        Some(
+            json!({"passport_number":"007","expected_passport_number":null,"national_insurance_number":null,
+        "expected_national_insurance_number":"AB123456C"}),
+        ),
+        Some(employee),
+    );
 }
