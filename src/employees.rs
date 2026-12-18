@@ -15,7 +15,7 @@ use crate::print_json;
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum EmployeesCommand {
-    /// List a business's employees.
+    /// List employee names and IDs.
     List {
         /// Public ID of the business.
         business_id: BusinessId,

@@ -2,7 +2,9 @@ mod support;
 
 use serde_json::{Value, json};
 use support::{
-    fixtures::{B, DATE, I, P, U, employment, password_file, run, scheme},
+    fixtures::{
+        B, DATE, I, P, U, employment, employment_summary, password_file, run, scheme_summary,
+    },
     http::{check, request, requests, requests_with_base_url},
 };
 
@@ -184,9 +186,8 @@ fn finalised() -> Value {
 }
 #[test]
 fn sole_trader_setup_preserves_the_self_assessment_utr() {
-    let mut created = scheme();
+    let mut created = scheme_summary();
     created["employer_type"] = json!("sole_trader");
-    created["utr"] = json!("0123456789");
     check(
         &[
             "paye-schemes",
@@ -243,7 +244,7 @@ fn payroll_setup_commands_send_complete_typed_requests() {
         Some(
             json!({"name":"PAYE","employer_type":"company","utr":null,"employer_reference":"123/AB456","accounts_office_reference":"123PA00045678","tax_year_start":2026,"employment_allowance":"not_claiming"}),
         ),
-        Some(scheme()),
+        Some(scheme_summary()),
     );
     let schedule = json!({"id":P,"paye_scheme_id":P,"name":"Monthly staff","frequency":"monthly","created_at":DATE});
     check(
@@ -481,7 +482,7 @@ fn rollover_uses_carry_forward_and_preserves_api_errors() {
 }
 #[test]
 fn payment_list_uses_saved_net_pay_and_employee_names() {
-    let employees = json!([{"id":U,"forenames":["Jamie","Lee"],"surname":"Morgan","created_at":DATE,"title":null,"passport_number":null,"national_insurance_number":null,"date_of_birth":"1985-05-05","sex":"M","address":{"type":"uk","lines":["1 Example Road"],"postcode":"SW1A 1AA"}}]);
+    let employees = json!([{"id":U,"forenames":["Jamie","Lee"],"surname":"Morgan"}]);
     for state in [
         json!({"status":"accepted"}),
         json!({"status":"finalized","submission":{"attempt_id":I,"attempt_count":1,
@@ -496,7 +497,7 @@ fn payment_list_uses_saved_net_pay_and_employee_names() {
             .as_object_mut()
             .unwrap()
             .extend(state.as_object().unwrap().clone());
-        let responses = [payroll, json!([employment()]), employees.clone()]
+        let responses = [payroll, json!([employment_summary()]), employees.clone()]
             .into_iter()
             .map(|v| {
                 (
@@ -598,7 +599,7 @@ fn hours_only_update_and_nullable_employee_updates_preserve_intent() {
         Some(json!({"normal_weekly_hours_band":"other"})),
         None,
     );
-    let employee = json!({"id":U,"forenames":["Jamie"],"surname":"Morgan","created_at":DATE,"title":null,"passport_number":null,"national_insurance_number":null,"date_of_birth":"1985-05-05","sex":"M","address":{"type":"uk","lines":["1 Example Road"],"postcode":"SW1A 1AA"}});
+    let employee = json!({"id":U,"forenames":["Jamie"],"surname":"Morgan"});
     check(
         &["employees", "update", B, U, "--clear-passport-number"],
         "PATCH",
@@ -1115,7 +1116,7 @@ fn scheme_update_and_delete_use_the_reviewed_generation() {
         "PATCH",
         &path,
         Some(json!({"expected_generation":5,"name":"Monthly","utr":null})),
-        Some(scheme()),
+        Some(scheme_summary()),
     );
     check(
         &[
@@ -1142,7 +1143,7 @@ fn scheme_update_and_delete_use_the_reviewed_generation() {
             json!({"expected_generation":6,"employer_type":"sole_trader","utr":"0123456789",
         "employer_reference":"635/A635","accounts_office_reference":"635PC00000000","employment_allowance":"claiming"}),
         ),
-        Some(scheme()),
+        Some(scheme_summary()),
     );
     check(
         &["paye-schemes", "delete", B, P, "--expected-generation", "7"],
@@ -1155,7 +1156,7 @@ fn scheme_update_and_delete_use_the_reviewed_generation() {
 
 #[test]
 fn employee_identifier_checks_share_one_patch_and_preserve_missing_vs_omitted() {
-    let employee = json!({"id":U,"forenames":["Jamie"],"surname":"Morgan","created_at":DATE,"title":null,"passport_number":null,"national_insurance_number":null,"date_of_birth":"1985-05-05","sex":"M","address":{"type":"uk","lines":["1 Example Road"],"postcode":"SW1A 1AA"}});
+    let employee = json!({"id":U,"forenames":["Jamie"],"surname":"Morgan"});
     let path = format!("businesses/{B}/employees/{U}");
     check(
         &[

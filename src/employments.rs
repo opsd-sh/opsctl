@@ -6,7 +6,7 @@ use opsd::{OpsdClient, types::*};
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum EmploymentsCommand {
-    /// List employments and their current tax settings.
+    /// List employment, employee, scheme and schedule IDs with start dates.
     List { business_id: BusinessId },
     /// Read an employment and its retained starter evidence.
     Get {

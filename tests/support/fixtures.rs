@@ -10,6 +10,12 @@ pub const DATE: &str = "2026-10-01T12:00:00Z";
 pub fn scheme() -> Value {
     json!({"id":P,"rollover_generation":0,"name":"PAYE","employer_type":"company","utr":null,"employer_reference":"123/AB456","accounts_office_reference":"123PA00045678","tax_year_start":2026,"employment_allowance":"not_claiming","created_at":DATE})
 }
+pub fn scheme_summary() -> Value {
+    json!({"id":P,"rollover_generation":0,"name":"PAYE","employer_type":"company","tax_year_start":2026,"employment_allowance":"not_claiming","created_at":DATE})
+}
+pub fn employment_summary() -> Value {
+    json!({"id":I,"employee_id":U,"paye_scheme_id":P,"pay_schedule_id":P,"start_date":"2026-09-01"})
+}
 pub fn employment() -> Value {
     json!({"id":I,"employee_id":U,"paye_scheme_id":P,"pay_schedule_id":P,"created_at":DATE,"student_loan":"not_applicable","postgraduate_loan":"not_applicable","normal_weekly_hours_band":"thirty_or_more","monthly_gross_pay_pence":300000,"start_date":"2026-09-01","ni_category":"A","tax_year_start":2026,"tax_code":"1257L","tax_basis":"cumulative","reporting_starter_declaration":"A","previous_employment":{"taxable_pay_pence":0,"tax_paid_pence":0},"starter_information":{"type":"checklist","declaration":"A"}})
 }

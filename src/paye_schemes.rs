@@ -19,10 +19,15 @@ use opsd::types::*;
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum PayeSchemesCommand {
-    /// List a business's PAYE schemes.
+    /// List PAYE scheme summaries without HMRC references.
     List {
         /// Public ID of the business.
         business_id: BusinessId,
+    },
+    /// Get one scheme including its HMRC references and any saved UTR.
+    Get {
+        business_id: BusinessId,
+        paye_scheme_id: PayeSchemeId,
     },
     /// Create a PAYE scheme.
     Create {
@@ -279,6 +284,10 @@ pub(crate) async fn execute(
                     .await?,
             )?;
         }
+        PayeSchemesCommand::Get {
+            business_id,
+            paye_scheme_id,
+        } => print_json(&client.get_paye_scheme(business_id, paye_scheme_id).await?)?,
         PayeSchemesCommand::List { business_id } => {
             print_json(&client.list_paye_schemes(business_id).await?)?
         }

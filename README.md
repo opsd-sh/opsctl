@@ -139,7 +139,15 @@ any independent suspension; suspension applies practice-wide for practice client
 These commands support new employments, monthly payments and the server's
 2026–27 calculation rules. They do not make bank transfers. Use public UUIDs in place of the uppercase identifiers below.
 
-Create the scheme and a schedule, then set up the employee separately:
+Use `employees list BUSINESS_ID` for names and IDs. Creating or updating an
+employee returns the same summary. Use `employees get BUSINESS_ID EMPLOYEE_ID`
+only when you need that person's details, including any saved NI and passport numbers.
+
+Use `employments list BUSINESS_ID` to match employees to schemes and schedules by ID
+and start date. Use `employments get BUSINESS_ID EMPLOYMENT_ID` for one job's pay,
+tax settings and starter evidence.
+
+Create the scheme and a schedule, then set up the employee separately.
 
 ```sh
 opsctl paye-schemes create BUSINESS_ID --name "PAYE" --employer-type company \
@@ -363,11 +371,14 @@ or the sole trader’s Self Assessment UTR. You can also enter the reference
 privately in the Opsd webapp. A sole trader’s scheme is for their employees only.
 Leave the owner off payroll. Director’s National Insurance is unavailable.
 
-To correct a scheme, use the `rollover_generation` returned by `paye-schemes list`.
+Creating, editing and listing PAYE schemes returns summaries. Use
+`paye-schemes get` to review a scheme's HMRC references and any saved UTR.
+To correct a scheme, use the `rollover_generation` from the reviewed record.
 Review the scheme again after a conflict. Each change advances its generation.
 
 ```sh
 opsctl paye-schemes list BUSINESS_ID
+opsctl paye-schemes get BUSINESS_ID SCHEME_ID
 opsctl paye-schemes update BUSINESS_ID SCHEME_ID --expected-generation N --name "Monthly payroll"
 opsctl paye-schemes delete BUSINESS_ID SCHEME_ID --expected-generation N
 ```
