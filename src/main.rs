@@ -373,6 +373,8 @@ mod tests {
                 "Monthly payroll",
                 "--employer-reference",
                 "123/AB456",
+                "--employer-type",
+                "company",
                 "--accounts-office-reference",
                 "123PA00045678",
                 "--tax-year-start",
@@ -512,6 +514,63 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn conditional_edits_require_matching_changes_and_scheme_generation() {
+        for options in [
+            &["--surname", "Lee", "--expect-no-passport-number"][..],
+            &[
+                "--passport-number",
+                "007",
+                "--expect-no-national-insurance-number",
+            ],
+            &[
+                "--clear-passport-number",
+                "--expect-no-passport-number",
+                "--expected-passport-number",
+                "007",
+            ],
+            &[
+                "--national-insurance-number",
+                "AB123456C",
+                "--expect-no-national-insurance-number",
+                "--expected-national-insurance-number",
+                "AB123457C",
+            ],
+        ] {
+            let args = ["opsctl", "employees", "update", BUSINESS_ID, EMPLOYEE_ID];
+            assert!(
+                Cli::try_parse_from(args.iter().chain(options)).is_err(),
+                "{options:?}"
+            );
+        }
+        for args in [
+            &["delete", BUSINESS_ID, EMPLOYEE_ID][..],
+            &[
+                "update",
+                BUSINESS_ID,
+                EMPLOYEE_ID,
+                "--expected-generation",
+                "2",
+            ],
+            &["update", BUSINESS_ID, EMPLOYEE_ID, "--name", "Only"],
+            &[
+                "update",
+                BUSINESS_ID,
+                EMPLOYEE_ID,
+                "--expected-generation",
+                "2",
+                "--utr",
+                "1111111111",
+                "--clear-utr",
+            ],
+        ] {
+            assert!(
+                Cli::try_parse_from(["opsctl", "paye-schemes"].iter().chain(args)).is_err(),
+                "{args:?}"
+            );
+        }
     }
 
     #[test]

@@ -139,10 +139,18 @@ any independent suspension; suspension applies practice-wide for practice client
 These commands support new employments, monthly payments and the server's
 2026–27 calculation rules. They do not make bank transfers. Use public UUIDs in place of the uppercase identifiers below.
 
-Create the scheme and a schedule, then set up the employee separately:
+Use `employees list BUSINESS_ID` for names and IDs. Creating or updating an
+employee returns the same summary. Use `employees get BUSINESS_ID EMPLOYEE_ID`
+only when you need that person's details, including any saved NI and passport numbers.
+
+Use `employments list BUSINESS_ID` to match employees to schemes and schedules by ID
+and start date. Use `employments get BUSINESS_ID EMPLOYMENT_ID` for one job's pay,
+tax settings and starter evidence.
+
+Create the scheme and a schedule, then set up the employee separately.
 
 ```sh
-opsctl paye-schemes create BUSINESS_ID --name "PAYE" \
+opsctl paye-schemes create BUSINESS_ID --name "PAYE" --employer-type company \
   --employer-reference "123/AB456" --accounts-office-reference "123PA00045678" \
   --tax-year-start 2026 --employment-allowance not_claiming
 opsctl pay-schedules create BUSINESS_ID --paye-scheme-id SCHEME_ID --name "Monthly staff"
@@ -344,9 +352,45 @@ A practice reporting file can contain:
 Employee creation accepts optional `--title`, `--passport-number` and
 `--national-insurance-number`. Updates accept those flags or their
 `--clear-title`, `--clear-passport-number` and `--clear-national-insurance-number`
-counterparts. Omitted fields are unchanged. The server enforces which edits
-are allowed after payroll has been run. PAYE schemes accept `--company-utr`
-for an optional Corporation Tax reference.
+counterparts. Omitted fields are unchanged. You can correct or clear an NI
+number unless a finalised or accepted pay run uses it for that employee.
+Imported balances alone leave it editable. Employee edits are temporarily
+locked during tax-year closing.
+
+When changing or clearing a number, optionally supply the value you reviewed
+with `--expected-passport-number` or `--expected-national-insurance-number`.
+Use `--expect-no-passport-number` or `--expect-no-national-insurance-number`
+if you expect an empty field. The CLI sends one update. A mismatch rejects
+all changes in that request. Omit both checks to skip the comparison.
+Command arguments can be stored in shell history. The webapp also supports
+these edits without putting identifiers on the command line.
+
+Use `--employer-type company` for a limited company or `--employer-type sole_trader`
+for a sole trader. The optional `--utr` is the company’s Corporation Tax UTR
+or the sole trader’s Self Assessment UTR. You can also enter the reference
+privately in the Opsd webapp. A sole trader’s scheme is for their employees only.
+Leave the owner off payroll. Director’s National Insurance is unavailable.
+
+Creating, editing and listing PAYE schemes returns summaries. Use
+`paye-schemes get` to review a scheme's HMRC references and any saved UTR.
+To correct a scheme, use the `rollover_generation` from the reviewed record.
+Review the scheme again after a conflict. Each change advances its generation.
+
+```sh
+opsctl paye-schemes list BUSINESS_ID
+opsctl paye-schemes get BUSINESS_ID SCHEME_ID
+opsctl paye-schemes update BUSINESS_ID SCHEME_ID --expected-generation N --name "Monthly payroll"
+opsctl paye-schemes delete BUSINESS_ID SCHEME_ID --expected-generation N
+```
+
+Only the specified fields change. You can always rename a scheme. Before
+payroll history exists, you can correct the PAYE and Accounts Office references
+and Employment Allowance decision. Employer type also requires no employments.
+When changing type with an existing UTR, supply `--utr` or `--clear-utr`.
+Outside an active tax-year rollover, you can add, correct or clear the UTR
+until it appears in a finalised payroll revision or rollover. Only unused
+schemes can be deleted. Even a single linked pay schedule or rollover approval
+prevents deletion.
 
 Hours bands are `less_than_16`, `sixteen_to_less_than_24`,
 `twenty_four_to_less_than_30`, `thirty_or_more` or `other` (no normal weekly

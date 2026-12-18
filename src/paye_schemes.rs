@@ -19,10 +19,15 @@ use opsd::types::*;
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum PayeSchemesCommand {
-    /// List a business's PAYE schemes.
+    /// List PAYE scheme summaries without HMRC references.
     List {
         /// Public ID of the business.
         business_id: BusinessId,
+    },
+    /// Get one scheme including its HMRC references and any saved UTR.
+    Get {
+        business_id: BusinessId,
+        paye_scheme_id: PayeSchemeId,
     },
     /// Create a PAYE scheme.
     Create {
@@ -31,9 +36,12 @@ pub(crate) enum PayeSchemesCommand {
         /// User-facing name of the PAYE scheme.
         #[arg(long)]
         name: PayeSchemeName,
-        /// Optional Corporation Tax Unique Taxpayer Reference.
+        /// Employer type (company or sole_trader).
         #[arg(long)]
-        company_utr: Option<String>,
+        employer_type: EmployerType,
+        /// Optional Corporation Tax UTR (company) or Self Assessment UTR (sole trader).
+        #[arg(long)]
+        utr: Option<String>,
         /// Employer PAYE reference.
         #[arg(long)]
         employer_reference: EmployerReference,
@@ -45,6 +53,39 @@ pub(crate) enum PayeSchemesCommand {
         tax_year_start: i32,
         #[arg(long)]
         employment_allowance: EmploymentAllowance,
+    },
+    /// Update selected scheme details using the reviewed rollover_generation.
+    #[command(group(clap::ArgGroup::new("changes").required(true).multiple(true).args([
+        "name", "employer_type", "employer_reference", "accounts_office_reference",
+        "employment_allowance", "utr", "clear_utr"
+    ])))]
+    Update {
+        business_id: BusinessId,
+        paye_scheme_id: PayeSchemeId,
+        #[arg(long)]
+        expected_generation: u64,
+        #[arg(long)]
+        name: Option<PayeSchemeName>,
+        /// Changing type requires explicitly replacing or clearing any existing UTR.
+        #[arg(long)]
+        employer_type: Option<EmployerType>,
+        #[arg(long)]
+        employer_reference: Option<EmployerReference>,
+        #[arg(long)]
+        accounts_office_reference: Option<AccountsOfficeReference>,
+        #[arg(long)]
+        employment_allowance: Option<EmploymentAllowance>,
+        #[arg(long, conflicts_with = "clear_utr")]
+        utr: Option<String>,
+        #[arg(long)]
+        clear_utr: bool,
+    },
+    /// Permanently delete an unused PAYE scheme using its reviewed rollover_generation.
+    Delete {
+        business_id: BusinessId,
+        paye_scheme_id: PayeSchemeId,
+        #[arg(long)]
+        expected_generation: u64,
     },
     /// Request year rollover, including an end-of-year FPS and a new-year EPS.
     ///
@@ -115,6 +156,46 @@ pub(crate) async fn execute(
     command: PayeSchemesCommand,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match command {
+        PayeSchemesCommand::Update {
+            business_id,
+            paye_scheme_id,
+            expected_generation,
+            name,
+            employer_type,
+            employer_reference,
+            accounts_office_reference,
+            employment_allowance,
+            utr,
+            clear_utr,
+        } => {
+            let request = UpdatePayeSchemeRequest {
+                expected_generation,
+                name,
+                employer_type,
+                employer_reference,
+                accounts_office_reference,
+                employment_allowance,
+                utr: if clear_utr {
+                    FieldUpdate::Clear
+                } else {
+                    utr.map_or(FieldUpdate::Unchanged, FieldUpdate::Set)
+                },
+            };
+            print_json(
+                &client
+                    .update_paye_scheme(business_id, paye_scheme_id, &request)
+                    .await?,
+            )?;
+        }
+        PayeSchemesCommand::Delete {
+            business_id,
+            paye_scheme_id,
+            expected_generation,
+        } => {
+            client
+                .delete_paye_scheme(business_id, paye_scheme_id, expected_generation)
+                .await?;
+        }
         PayeSchemesCommand::Rollovers {
             business_id,
             paye_scheme_id,
@@ -203,13 +284,18 @@ pub(crate) async fn execute(
                     .await?,
             )?;
         }
+        PayeSchemesCommand::Get {
+            business_id,
+            paye_scheme_id,
+        } => print_json(&client.get_paye_scheme(business_id, paye_scheme_id).await?)?,
         PayeSchemesCommand::List { business_id } => {
             print_json(&client.list_paye_schemes(business_id).await?)?
         }
         PayeSchemesCommand::Create {
             business_id,
             name,
-            company_utr,
+            employer_type,
+            utr,
             employer_reference,
             accounts_office_reference,
             tax_year_start,
@@ -220,7 +306,8 @@ pub(crate) async fn execute(
                     business_id,
                     &CreatePayeSchemeRequest {
                         name,
-                        company_utr,
+                        employer_type,
+                        utr,
                         employer_reference,
                         accounts_office_reference,
                         tax_year_start,

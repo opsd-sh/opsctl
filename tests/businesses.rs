@@ -2,7 +2,7 @@ mod support;
 
 use serde_json::json;
 use support::{
-    fixtures::{B, DATE, I, P, U, employment, run, scheme},
+    fixtures::{B, DATE, I, P, U, employment_summary, run, scheme, scheme_summary},
     http::check,
 };
 
@@ -110,8 +110,9 @@ fn business_members_and_invitations_use_the_correct_scope_and_roles() {
 }
 
 #[test]
-fn employee_create_and_reads_preserve_reporting_details() {
+fn employee_details_are_only_returned_by_get() {
     let address = json!({"type":"uk","lines":["1 Example Road"],"postcode":"SW1A 1AA"});
+    let summary = json!({"id":U,"forenames":["Jamie","Lee"],"surname":"Morgan"});
     let employee = json!({"id":U,"forenames":["Jamie","Lee"],"surname":"Morgan","created_at":DATE,
         "title":"Dr","passport_number":"EXAMPLE","national_insurance_number":"AB123456C",
         "date_of_birth":"1985-05-05","sex":"M","address":address});
@@ -146,14 +147,14 @@ fn employee_create_and_reads_preserve_reporting_details() {
             json!({"forenames":["Jamie","Lee"],"surname":"Morgan","title":"Dr","passport_number":"EXAMPLE",
             "national_insurance_number":"AB123456C","date_of_birth":"1985-05-05","sex":"M","address":address}),
         ),
-        Some(employee.clone()),
+        Some(summary.clone()),
     );
     check(
         &["employees", "list", B],
         "GET",
         &format!("businesses/{B}/employees"),
         None,
-        Some(json!([employee])),
+        Some(json!([summary])),
     );
     check(
         &["employees", "get", B, U],
@@ -171,14 +172,21 @@ fn payroll_lists_and_employment_membership_use_scoped_routes() {
         "GET",
         &format!("businesses/{B}/employments"),
         None,
-        Some(json!([employment()])),
+        Some(json!([employment_summary()])),
     );
     check(
         &["paye-schemes", "list", B],
         "GET",
         &format!("businesses/{B}/paye-schemes"),
         None,
-        Some(json!([scheme()])),
+        Some(json!([scheme_summary()])),
+    );
+    check(
+        &["paye-schemes", "get", B, P],
+        "GET",
+        &format!("businesses/{B}/paye-schemes/{P}"),
+        None,
+        Some(scheme()),
     );
     check(
         &["payroll-runs", "list", B],
